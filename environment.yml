@@ -1,0 +1,11 @@
+name: uniseg
+channels:
+  - pytorch
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pytorch>=2.0
+  - pip:
+      - -r requirements.txt
+      - -e .[dev]

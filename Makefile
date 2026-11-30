@@ -1,0 +1,72 @@
+# One-command entry points. Run `make help` for the list.
+PYTHON ?= python
+TRAIN_CONFIG ?= configs/train_spleen.yaml
+EVAL_CONFIG  ?= configs/eval_spleen.yaml
+CHECKPOINT   ?= work_dir/UniSeg/uniseg_vit_b.pth
+RUN          ?= $(lastword $(sort $(wildcard work_dir/UniSeg-ViT-B-Spleen-*)))
+
+.PHONY: help install install-dev data backbone checkpoint train export evaluate summarize demo test test-all lint format clean
+
+help:  ## Show this help
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+
+install:  ## Install the package and its runtime dependencies
+	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -e . --no-deps
+
+install-dev: install  ## Also install test, lint and pre-commit tools
+	$(PYTHON) -m pip install -e ".[dev]"
+	pre-commit install
+
+data: data/npy/Spleen data/npy/Spleen_test  ## Download MSD Spleen CT, split it and preprocess it
+
+data/Spleen/testing:
+	$(PYTHON) scripts/download_data.py spleen
+	$(PYTHON) scripts/split_dataset.py data/Spleen --image-suffix .nii.gz --label-suffix .nii.gz --seed 2023
+
+data/npy/Spleen: data/Spleen/testing
+	$(PYTHON) scripts/preprocess_volumes.py --images data/Spleen/images --labels data/Spleen/labels \
+		--output data/npy/Spleen --modality CT --image-suffix .nii.gz --label-suffix .nii.gz
+
+data/npy/Spleen_test: data/Spleen/testing
+	$(PYTHON) scripts/preprocess_volumes.py --images data/Spleen/testing/images --labels data/Spleen/testing/labels \
+		--output data/npy/Spleen_test --modality CT --image-suffix .nii.gz --label-suffix .nii.gz
+
+backbone:  ## Download the pretrained SAM ViT-B backbone
+	$(PYTHON) scripts/download_data.py backbone
+
+checkpoint:  ## Download the trained UniSeg checkpoint from the GitHub release
+	$(PYTHON) scripts/download_data.py checkpoint
+
+train: data backbone  ## Train with $(TRAIN_CONFIG)
+	$(PYTHON) scripts/train.py --config $(TRAIN_CONFIG)
+
+export:  ## Export the newest run's best checkpoint to $(CHECKPOINT)
+	$(PYTHON) scripts/export_weights.py $(RUN)/uniseg_best.pth $(CHECKPOINT)
+
+evaluate: data  ## Evaluate $(CHECKPOINT) with $(EVAL_CONFIG); writes results/
+	$(PYTHON) scripts/evaluate.py --config $(EVAL_CONFIG) --checkpoint $(CHECKPOINT)
+
+summarize:  ## Rebuild results/logs + loss plot from the newest run's training checkpoint
+	$(PYTHON) scripts/summarize_training.py $(RUN)/uniseg_latest.pth --output results
+
+demo:  ## Segment the demo image
+	$(PYTHON) scripts/infer.py -i assets/img_demo.png --box 95 255 190 350 -c $(CHECKPOINT)
+
+test:  ## Fast unit tests
+	$(PYTHON) -m pytest -m "not slow"
+
+test-all:  ## All tests, including one tiny CPU training epoch
+	$(PYTHON) -m pytest
+
+lint:  ## Check style
+	ruff check .
+	ruff format --check .
+
+format:  ## Auto-format and fix lint issues
+	ruff format .
+	ruff check --fix .
+
+clean:  ## Remove caches and outputs (keeps data/ and work_dir/)
+	rm -rf .pytest_cache .ruff_cache outputs build *.egg-info src/*.egg-info
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

@@ -4,36 +4,52 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "uniseg"
-version = "0.1.0"
+version = "1.0.0"
 description = "UniSeg: box-prompted segmentation for medical images"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = [
     "torch>=2.0",
-    "numpy",
-    "scikit-image",
+    "numpy>=1.24,<3",
+    "scipy>=1.10",
+    "scikit-image>=0.21",
     "SimpleITK>=2.2.1",
-    "matplotlib",
-    "tqdm",
-    "Pillow",
+    "matplotlib>=3.7",
+    "tqdm>=4.65",
+    "Pillow>=9.5",
+    "PyYAML>=6.0",
 ]
 
 [project.optional-dependencies]
-preprocess = ["connected-components-3d", "nibabel"]
+preprocess = ["connected-components-3d>=3.12", "nibabel>=5.0"]
 gui = ["PyQt5"]
 extensions = ["monai", "transformers", "opencv-python"]
 logging = ["wandb"]
-dev = ["pytest", "ruff", "black"]
+notebooks = ["jupyter", "pandas"]
+dev = ["pytest>=7", "ruff>=0.8", "pre-commit>=3"]
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["uniseg*"]
-
-[tool.black]
-line-length = 110
 
 [tool.ruff]
 line-length = 110
+target-version = "py39"
+extend-exclude = ["notebooks", "*.md"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import sorting, bugbear, pyupgrade-lite
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E501", "B905", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# third-party-derived baselines and extensions are kept close to their upstream versions
+"comparisons/**" = ["B", "E402", "E711", "E722", "E741", "F841"]
+"extensions/**" = ["B", "E402", "E711", "E722", "E741", "F841"]
+# network modules follow the upstream Segment Anything implementation
+"src/uniseg/modeling/**" = ["B006"]
+"src/uniseg/utils/surface_dice.py" = ["E741", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

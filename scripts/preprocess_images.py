@@ -1,6 +1,6 @@
 """Convert 2D images + label maps (e.g. PNG) into 1024x1024 training samples.
 
-    python scripts/preprocess_images.py --images raw/images --labels raw/labels --output data/npy/Derm_Skin
+python scripts/preprocess_images.py --images raw/images --labels raw/labels --output data/npy/Derm_Skin
 """
 
 import argparse
@@ -22,7 +22,9 @@ def main() -> None:
     p.add_argument("--image-suffix", default=".png")
     p.add_argument("--label-suffix", default=".png")
     p.add_argument("--remove-labels", type=int, nargs="*", default=[])
-    p.add_argument("--intensity-cutoff", action="store_true", help="percentile clipping (useful for grey images)")
+    p.add_argument(
+        "--intensity-cutoff", action="store_true", help="percentile clipping (useful for grey images)"
+    )
     args = p.parse_args()
 
     prefix = args.prefix if args.prefix is not None else args.output.name + "_"

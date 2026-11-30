@@ -87,8 +87,9 @@ def test_export_roundtrip(backbone, tmp_path):
 
 @pytest.mark.slow
 def test_one_training_epoch(slice_dir, tmp_path):
-    cfg = TrainConfig(data_root=str(slice_dir), work_dir=str(tmp_path), backbone_checkpoint=None,
-                      num_epochs=1, batch_size=1)
+    cfg = TrainConfig(
+        data_root=str(slice_dir), work_dir=str(tmp_path), backbone_checkpoint=None, num_epochs=1, batch_size=1
+    )
     trainer = Trainer(cfg, device=torch.device("cpu"))
     trainer.fit()
     assert (trainer.output_dir / "uniseg_latest.pth").exists()

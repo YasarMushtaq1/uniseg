@@ -1,6 +1,6 @@
 """Segment one object in a 2D image from a bounding-box prompt.
 
-    python scripts/infer.py -i assets/img_demo.png -o outputs --box 95 255 190 350
+python scripts/infer.py -i assets/img_demo.png -o outputs --box 95 255 190 350
 """
 
 import argparse
@@ -12,11 +12,19 @@ from uniseg import UniSegPredictor
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("-i", "--image", default="assets/img_demo.png", help="input image")
     parser.add_argument("-o", "--output-dir", default="outputs", help="where to write the mask")
-    parser.add_argument("--box", type=float, nargs=4, metavar=("X0", "Y0", "X1", "Y1"),
-                        default=[95, 255, 190, 350], help="box prompt in pixel coordinates")
+    parser.add_argument(
+        "--box",
+        type=float,
+        nargs=4,
+        metavar=("X0", "Y0", "X1", "Y1"),
+        default=[95, 255, 190, 350],
+        help="box prompt in pixel coordinates",
+    )
     parser.add_argument("-c", "--checkpoint", default="work_dir/UniSeg/uniseg_vit_b.pth")
     parser.add_argument("--model-type", default="vit_b")
     parser.add_argument("--device", default=None)

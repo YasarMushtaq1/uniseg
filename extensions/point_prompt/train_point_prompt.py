@@ -1,89 +1,41 @@
-import os
+import argparse
 import glob
+import os
 import random
-import monai
+from datetime import datetime
 from os import makedirs
 from os.path import join
-from tqdm import tqdm
 from time import time
+
+import cv2
+import monai
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import Dataset, DataLoader
-from datetime import datetime
-from uniseg import model_registry
-import cv2
 from matplotlib import pyplot as plt
-import argparse
+from torch.utils.data import DataLoader, Dataset
+from tqdm import tqdm
+
+from uniseg import model_registry
 
 parser = argparse.ArgumentParser()
+parser.add_argument("-i", "--tr_npy_path", type=str, help="Path to the data root directory.", required=True)
+parser.add_argument("-uniseg_checkpoint", type=str, help="Path to the UniSeg checkpoint.", required=True)
 parser.add_argument(
-    '-i',
-    '--tr_npy_path',
-    type=str,
-    help="Path to the data root directory.",
-    required=True
-)
-parser.add_argument(
-    '-uniseg_checkpoint',
-    type=str,
-    help="Path to the UniSeg checkpoint.",
-    required=True
-)
-parser.add_argument(
-    '-work_dir',
+    "-work_dir",
     type=str,
     default="finetune_point_prompt",
-    help="Path to where the checkpoints and logs are saved."
+    help="Path to where the checkpoints and logs are saved.",
 )
-parser.add_argument(
-    '-max_epochs',
-    type=int,
-    default=1000,
-    help="Maximum number of epochs."
-)
-parser.add_argument(
-    '-batch_size',
-    type=int,
-    default=16,
-    help="Batch size."
-)
-parser.add_argument(
-    '-num_workers',
-    type=int,
-    default=8,
-    help="Number of data loader workers."
-)
-parser.add_argument(
-    '-resume',
-    type=str,
-    default=None,
-    help="Path to the checkpoint to resume from."
-)
-parser.add_argument(
-    '-lr',
-    type=float,
-    default=0.00005,
-    help="learning rate (absolute lr)"
-)
-parser.add_argument(
-    '-weight_decay',
-    type=float,
-    default=0.01,
-    help="Weight decay."
-)
-parser.add_argument(
-    '-seed',
-    type=int,
-    default=2023,
-    help="Random seed for reproducibility."
-)
-parser.add_argument(
-    '--disable_aug',
-    action='store_true',
-    help="Disable data augmentation."
-)
+parser.add_argument("-max_epochs", type=int, default=1000, help="Maximum number of epochs.")
+parser.add_argument("-batch_size", type=int, default=16, help="Batch size.")
+parser.add_argument("-num_workers", type=int, default=8, help="Number of data loader workers.")
+parser.add_argument("-resume", type=str, default=None, help="Path to the checkpoint to resume from.")
+parser.add_argument("-lr", type=float, default=0.00005, help="learning rate (absolute lr)")
+parser.add_argument("-weight_decay", type=float, default=0.01, help="Weight decay.")
+parser.add_argument("-seed", type=int, default=2023, help="Random seed for reproducibility.")
+parser.add_argument("--disable_aug", action="store_true", help="Disable data augmentation.")
 args = parser.parse_args()
 
 data_root = args.tr_npy_path
@@ -98,40 +50,47 @@ device = "cuda:0"
 makedirs(work_dir, exist_ok=True)
 
 torch.cuda.empty_cache()
-os.environ['PYTHONHASHSEED']=str(seed)
+os.environ["PYTHONHASHSEED"] = str(seed)
 random.seed(seed)
 np.random.seed(seed)
 torch.manual_seed(seed)
 torch.cuda.manual_seed(seed)
 
+
 # Dataset class
-class NpyDataset(Dataset): 
+class NpyDataset(Dataset):
     def __init__(self, data_root, image_size=1024, data_aug=True):
         self.data_root = data_root
-        self.gt_path = join(data_root, 'gts')
-        self.img_path = join(data_root, 'imgs')
-        self.gt_path_files = sorted(glob.glob(join(self.gt_path, '**/*.npy'), recursive=True))
-        self.gt_path_files = [file for file in self.gt_path_files if os.path.isfile(join(self.img_path, os.path.basename(file)))]
+        self.gt_path = join(data_root, "gts")
+        self.img_path = join(data_root, "imgs")
+        self.gt_path_files = sorted(glob.glob(join(self.gt_path, "**/*.npy"), recursive=True))
+        self.gt_path_files = [
+            file for file in self.gt_path_files if os.path.isfile(join(self.img_path, os.path.basename(file)))
+        ]
         self.image_size = image_size
         self.data_aug = data_aug
-    
+
     def __len__(self):
         return len(self.gt_path_files)
 
     def __getitem__(self, index):
         img_name = os.path.basename(self.gt_path_files[index])
-        assert img_name == os.path.basename(self.gt_path_files[index]), 'img gt name error' + self.gt_path_files[index] + self.npy_files[index]
-        img_1024 = np.load(join(self.img_path, img_name), 'r', allow_pickle=True) # (H, W, 3)
+        assert img_name == os.path.basename(self.gt_path_files[index]), (
+            "img gt name error" + self.gt_path_files[index] + self.npy_files[index]
+        )
+        img_1024 = np.load(join(self.img_path, img_name), "r", allow_pickle=True)  # (H, W, 3)
         # convert the shape to (3, H, W)
-        img_1024 = np.transpose(img_1024, (2, 0, 1)) # (3, 256, 256)
-        assert np.max(img_1024)<=1.0 and np.min(img_1024)>=0.0, 'image should be normalized to [0, 1]'
-        gt = np.load(self.gt_path_files[index], 'r', allow_pickle=True) # multiple labels [0, 1,4,5...], (256,256)
+        img_1024 = np.transpose(img_1024, (2, 0, 1))  # (3, 256, 256)
+        assert np.max(img_1024) <= 1.0 and np.min(img_1024) >= 0.0, "image should be normalized to [0, 1]"
+        gt = np.load(
+            self.gt_path_files[index], "r", allow_pickle=True
+        )  # multiple labels [0, 1,4,5...], (256,256)
         label_ids = np.unique(gt)[1:]
         try:
-            gt2D = np.uint8(gt == random.choice(label_ids.tolist())) # only one label, (256, 256)
+            gt2D = np.uint8(gt == random.choice(label_ids.tolist()))  # only one label, (256, 256)
         except:
-            print(img_name, 'label_ids.tolist()', label_ids.tolist())
-            gt2D = np.uint8(gt == np.max(gt)) # only one label, (256, 256)
+            print(img_name, "label_ids.tolist()", label_ids.tolist())
+            gt2D = np.uint8(gt == np.max(gt))  # only one label, (256, 256)
         # add data augmentation: random fliplr and random flipud
         if self.data_aug:
             if random.random() > 0.5:
@@ -147,25 +106,23 @@ class NpyDataset(Dataset):
         coords = np.array([x_point, y_point])
 
         ## Randomly sample a point from the gt at scale 1024
-        gt2D_256 = cv2.resize(
-            gt2D,
-            (256, 256),
-            interpolation=cv2.INTER_NEAREST
-        )
+        gt2D_256 = cv2.resize(gt2D, (256, 256), interpolation=cv2.INTER_NEAREST)
         return {
             "image": torch.tensor(img_1024).float(),
-            "gt2D": torch.tensor(gt2D_256[None, :,:]).long(),
+            "gt2D": torch.tensor(gt2D_256[None, :, :]).long(),
             "coords": torch.tensor(coords[None, ...]).float(),
-            "image_name": img_name
+            "image_name": img_name,
         }
 
+
 class UniSeg(nn.Module):
-    def __init__(self, 
-                image_encoder, 
-                mask_decoder,
-                prompt_encoder,
-                freeze_image_encoder=False,
-                ):
+    def __init__(
+        self,
+        image_encoder,
+        mask_decoder,
+        prompt_encoder,
+        freeze_image_encoder=False,
+    ):
         super().__init__()
         self.image_encoder = image_encoder
         self.mask_decoder = mask_decoder
@@ -174,7 +131,7 @@ class UniSeg(nn.Module):
         # freeze prompt encoder
         for param in self.prompt_encoder.parameters():
             param.requires_grad = False
-        
+
         self.freeze_image_encoder = freeze_image_encoder
         if self.freeze_image_encoder:
             for param in self.image_encoder.parameters():
@@ -184,7 +141,7 @@ class UniSeg(nn.Module):
 
         # do not compute gradients for pretrained img encoder and prompt encoder
         with torch.no_grad():
-            image_embedding = self.image_encoder(image) # (B, 256, 64, 64)
+            image_embedding = self.image_encoder(image)  # (B, 256, 64, 64)
             # not need to convert box to 1024x1024 grid
             # bbox is already in 1024x1024
             sparse_embeddings, dense_embeddings = self.prompt_encoder(
@@ -193,21 +150,22 @@ class UniSeg(nn.Module):
                 masks=None,
             )
         low_res_masks, iou_predictions = self.mask_decoder(
-            image_embeddings=image_embedding, # (B, 256, 64, 64)
-            image_pe=self.prompt_encoder.get_dense_pe(), # (1, 256, 64, 64)
-            sparse_prompt_embeddings=sparse_embeddings, # (B, 2, 256)
-            dense_prompt_embeddings=dense_embeddings, # (B, 256, 64, 64)
+            image_embeddings=image_embedding,  # (B, 256, 64, 64)
+            image_pe=self.prompt_encoder.get_dense_pe(),  # (1, 256, 64, 64)
+            sparse_prompt_embeddings=sparse_embeddings,  # (B, 2, 256)
+            dense_prompt_embeddings=dense_embeddings,  # (B, 256, 64, 64)
             multimask_output=False,
-          ) # (B, 1, 256, 256)
+        )  # (B, 1, 256, 256)
 
         return low_res_masks
 
+
 sam_model = model_registry["vit_b"](checkpoint=uniseg_checkpoint)
 uniseg_model = UniSeg(
-    image_encoder = sam_model.image_encoder,
-    mask_decoder = sam_model.mask_decoder,
-    prompt_encoder = sam_model.prompt_encoder,
-    freeze_image_encoder = True
+    image_encoder=sam_model.image_encoder,
+    mask_decoder=sam_model.mask_decoder,
+    prompt_encoder=sam_model.prompt_encoder,
+    freeze_image_encoder=True,
 )
 uniseg_model = uniseg_model.to(device)
 uniseg_model.train()
@@ -218,14 +176,16 @@ optimizer = optim.AdamW(
     lr=args.lr,
     betas=(0.9, 0.999),
     eps=1e-08,
-    weight_decay=args.weight_decay
+    weight_decay=args.weight_decay,
 )
 
-seg_loss = monai.losses.DiceLoss(sigmoid=True, squared_pred=True, reduction='mean')
+seg_loss = monai.losses.DiceLoss(sigmoid=True, squared_pred=True, reduction="mean")
 ce_loss = nn.BCEWithLogitsLoss(reduction="mean")
 
 train_dataset = NpyDataset(data_root=data_root, data_aug=data_aug)
-train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
+train_loader = DataLoader(
+    train_dataset, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True
+)
 
 resume = args.resume
 if resume:
@@ -249,10 +209,10 @@ for epoch in range(start_epoch, num_epochs):
     for step, batch in enumerate(pbar):
         image = batch["image"]
         gt2D = batch["gt2D"]
-        coords_torch = batch["coords"] # (B, 2)
+        coords_torch = batch["coords"]  # (B, 2)
         optimizer.zero_grad()
-        labels_torch = torch.ones(coords_torch.shape[0]).long() # (B,)
-        labels_torch = labels_torch.unsqueeze(1) # (B, 1)
+        labels_torch = torch.ones(coords_torch.shape[0]).long()  # (B,)
+        labels_torch = labels_torch.unsqueeze(1)  # (B, 1)
         image, gt2D = image.to(device), gt2D.to(device)
         coords_torch, labels_torch = coords_torch.to(device), labels_torch.to(device)
         point_prompt = (coords_torch, labels_torch)
@@ -262,7 +222,9 @@ for epoch in range(start_epoch, num_epochs):
         loss.backward()
         optimizer.step()
         optimizer.zero_grad()
-        pbar.set_description(f"Epoch {epoch} at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, loss: {loss.item():.4f}")
+        pbar.set_description(
+            f"Epoch {epoch} at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, loss: {loss.item():.4f}"
+        )
 
     epoch_end_time = time()
     epoch_time.append(epoch_end_time - epoch_start_time)
@@ -274,7 +236,7 @@ for epoch in range(start_epoch, num_epochs):
         "epoch": epoch,
         "optimizer": optimizer.state_dict(),
         "loss": epoch_loss_reduced,
-        "best_loss": best_loss
+        "best_loss": best_loss,
     }
     if epoch_loss_reduced < best_loss:
         print(f"New best loss: {best_loss:.4f} -> {epoch_loss_reduced:.4f}")

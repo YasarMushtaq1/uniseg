@@ -1,7 +1,7 @@
 """Move a random share of cases from images/ + labels/ into validation/ and testing/ folders.
 
-    python scripts/split_dataset.py data/FLARE22Train --image-suffix _0000.nii.gz --label-suffix .nii.gz
-    python scripts/split_dataset.py data/videos --folders      # each case is a folder (e.g. video frames)
+python scripts/split_dataset.py data/FLARE22Train --image-suffix _0000.nii.gz --label-suffix .nii.gz
+python scripts/split_dataset.py data/videos --folders      # each case is a folder (e.g. video frames)
 """
 
 import argparse
@@ -34,8 +34,10 @@ def main() -> None:
             dst_dir.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src_dir / item), str(dst_dir / item))
 
-    print(f"train: {len(cases) - len(held_out)}, validation: {len(validation)}, "
-          f"testing: {len(held_out) - len(validation)}")
+    print(
+        f"train: {len(cases) - len(held_out)}, validation: {len(validation)}, "
+        f"testing: {len(held_out) - len(validation)}"
+    )
 
 
 if __name__ == "__main__":

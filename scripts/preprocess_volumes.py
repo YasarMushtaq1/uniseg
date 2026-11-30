@@ -64,12 +64,16 @@ def main() -> None:
     p.add_argument("--images", type=Path, required=True)
     p.add_argument("--labels", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--modality", default="CT", help="CT uses windowing; anything else uses percentile clipping")
+    p.add_argument(
+        "--modality", default="CT", help="CT uses windowing; anything else uses percentile clipping"
+    )
     p.add_argument("--prefix", default=None, help="file name prefix (default: <output folder name>_)")
     p.add_argument("--image-suffix", default="_0000.nii.gz")
     p.add_argument("--label-suffix", default=".nii.gz")
     p.add_argument("--remove-labels", type=int, nargs="*", default=[])
-    p.add_argument("--instance-label", type=int, default=None, help="split this label into connected instances")
+    p.add_argument(
+        "--instance-label", type=int, default=None, help="split this label into connected instances"
+    )
     p.add_argument("--window-level", type=float, default=40)
     p.add_argument("--window-width", type=float, default=400)
     p.add_argument("--min-voxels-3d", type=int, default=1000)

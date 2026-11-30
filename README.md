@@ -14,66 +14,160 @@ During fine-tuning, the image encoder and mask decoder are trained and the promp
 
 ---
 
+## TL;DR: reproduce in four commands
+
+```bash
+make install-dev     # dependencies, editable package, pre-commit hooks
+make data            # download MSD Spleen CT, split it (seed 2023) and preprocess it
+make train           # fine-tune with configs/train_spleen.yaml
+make export evaluate # export the best checkpoint, then write metrics, plots and logs to results/
+```
+
+`make help` lists every target. Each step is also a plain Python script, described below.
+
+---
+
 ## Project layout
 
 ```
-uniseg/                     Python package
-├── modeling/               network definition
-│   ├── builder.py          build_model(), backbone sizes (vit_b / vit_l / vit_h)
-│   ├── uniseg.py           UniSeg training wrapper, box-prompt decoding helpers
-│   └── image_encoder.py, prompt_encoder.py, mask_decoder.py, transformer.py, sam.py
-├── data/
-│   ├── dataset.py          SliceDataset: imgs/*.npy + gts/*.npy  →  (image, mask, box)
-│   └── preprocessing.py    resizing, normalisation, CT windowing, label cleaning
-├── engine/
-│   ├── trainer.py          Trainer + TrainConfig (single GPU, multi-GPU, AMP, resume)
-│   └── losses.py           DiceBCELoss
+src/uniseg/                 Python package (installed with `pip install -e .`)
+├── modeling/               network: ViT image encoder, prompt encoder, mask decoder
+├── data/                   SliceDataset, preprocessing (resizing, CT windowing, label cleaning)
+├── engine/                 Trainer + TrainConfig, Dice+BCE loss
+├── evaluation.py           Dice / NSD scoring of box-prompted 3D predictions
 ├── inference.py            UniSegPredictor: embed an image once, segment many boxes
-├── apps/
-│   └── gui.py              PyQt5 desktop app
-└── utils/                  checkpoints, visualisation, evaluation metrics
+├── apps/gui.py             PyQt5 desktop app
+└── utils/                  seeding, config loading, checkpoints, metrics, plotting
 
-scripts/                    command-line entry points
-├── preprocess_volumes.py   3D NIfTI (CT/MR)  → training slices
-├── preprocess_images.py    2D images (PNG…)  → training slices
-├── split_dataset.py        hold out validation / testing cases
-├── train.py                training (single device or torchrun)
-├── train_slurm.sh          multi-node training on SLURM
-├── export_weights.py       training checkpoint → inference weights
-├── infer.py                segment an image from the command line
-└── gui.py                  launch the desktop app
-
+configs/                    YAML experiment configs (train_*.yaml, eval_*.yaml)
+scripts/                    command-line entry points (download, preprocess, train, evaluate, infer)
+notebooks/                  demo.ipynb: inference walk-through and results plots
+tests/                      unit tests (utilities, data, model, one tiny training epoch)
+results/                    saved metrics tables, plots and logs (see results/README.md)
 extensions/                 point-prompt, text-prompt and 3D sparse-marker variants
 comparisons/                baselines (DeepLabV3+, nnU-Net)
-tests/                      unit and smoke tests
+assets/                     README figures and the demo image
 ```
+
+Not in git: `data/` (downloaded datasets) and `work_dir/` (backbone weights, training runs, checkpoints).
 
 ---
 
-## Installation
+## Setup
 
-You need Python 3.9 or newer, and PyTorch 2.0 or newer. Install the PyTorch build that matches your CUDA, MPS or CPU setup first.
+You need Python 3.9+ and PyTorch 2.0+. Pick **one**:
 
 ```bash
-conda create -n uniseg python=3.10 -y
-conda activate uniseg
-pip install -e .                       # core package
-pip install -e ".[preprocess,gui]"   # optional extras
+# conda
+conda env create -f environment.yml && conda activate uniseg
+
+# or pip / venv
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -e ".[dev]"
 ```
 
-These extras are available:
+If you need a specific CUDA build of PyTorch, install it from https://pytorch.org first.
 
-| Extra        | Adds                                      | Needed for                          |
-|--------------|-------------------------------------------|-------------------------------------|
-| `preprocess` | `connected-components-3d`, `nibabel`      | `scripts/preprocess_volumes.py`     |
-| `gui`        | `PyQt5`                                   | `scripts/gui.py`                    |
-| `extensions` | `monai`, `transformers`, `opencv-python`  | `extensions/`, `comparisons/`       |
-| `logging`    | `wandb`                                   | `--use-wandb`                       |
-| `dev`        | `pytest`, `ruff`, `black`                 | tests and linting                   |
+Optional extras: `gui` (PyQt5), `extensions` (monai, transformers, opencv), `logging` (wandb), `notebooks` (jupyter),
+for example `pip install -e ".[gui]"`.
 
 ---
 
-## Quick start
+## Data
+
+Datasets are downloaded, never committed.
+
+| Dataset | Use | How to get it |
+|---|---|---|
+| **MSD Task09 Spleen** (41 labelled CT volumes, CC-BY-SA 4.0) | default train/test pipeline | `make data` (automatic, ~1.5 GB, no login) |
+| **FLARE22** (abdominal CT, 13 organs) | larger multi-organ experiment (`configs/*_ct_abd.yaml`) | free registration at https://flare22.grand-challenge.org/, then see below |
+| SAM ViT-B backbone | training starting point | `make backbone` (automatic, SHA-256 verified) |
+
+`make data` runs these steps, which you can also run yourself:
+
+```bash
+python scripts/download_data.py spleen                         # → data/Spleen/{images,labels}
+python scripts/split_dataset.py data/Spleen --image-suffix .nii.gz --label-suffix .nii.gz --seed 2023
+python scripts/preprocess_volumes.py --images data/Spleen/images --labels data/Spleen/labels \
+    --output data/npy/Spleen --modality CT --image-suffix .nii.gz --label-suffix .nii.gz
+python scripts/preprocess_volumes.py --images data/Spleen/testing/images --labels data/Spleen/testing/labels \
+    --output data/npy/Spleen_test --modality CT --image-suffix .nii.gz --label-suffix .nii.gz
+```
+
+The split holds out 20% of cases (half validation, half test) with a fixed seed. Preprocessing:
+
+- applies a soft-tissue CT window (level 40, width 400); other modalities are clipped at the 0.5–99.5 percentiles;
+- removes objects smaller than 1000 voxels in 3D and 100 pixels per slice;
+- keeps only slices with foreground and resizes them to 1024×1024 (`imgs/*.npy`, `gts/*.npy`);
+- saves one cropped `.npz` per case at the original resolution, used for evaluation.
+
+**FLARE22:** after downloading into `data/FLARE22Train`:
+
+```bash
+python scripts/split_dataset.py data/FLARE22Train --image-suffix _0000.nii.gz --label-suffix .nii.gz
+python scripts/preprocess_volumes.py --images data/FLARE22Train/images --labels data/FLARE22Train/labels \
+    --output data/npy/CT_Abd --modality CT --remove-labels 12
+python scripts/preprocess_volumes.py --images data/FLARE22Train/testing/images \
+    --labels data/FLARE22Train/testing/labels --output data/npy/CT_Abd_test --modality CT --remove-labels 12
+```
+
+**Your own 2D images:** `python scripts/preprocess_images.py --images raw/images --labels raw/labels --output data/npy/MyData`
+
+---
+
+## Training
+
+```bash
+make train                                             # = python scripts/train.py --config configs/train_spleen.yaml
+python scripts/train.py --config configs/train_spleen.yaml --num-epochs 20   # CLI flags override the config
+torchrun --nproc_per_node 4 scripts/train.py --config configs/train_ct_abd.yaml   # multi-GPU
+sbatch scripts/train_slurm.sh --config configs/train_ct_abd.yaml                  # multi-node SLURM
+```
+
+The image encoder and mask decoder are fine-tuned; the prompt encoder is frozen. The loss is soft Dice + BCE, the optimiser AdamW.
+Every `TrainConfig` field is a config key and a `--kebab-case` flag (`python scripts/train.py -h`).
+
+Each run writes `work_dir/<task-name>-<timestamp>/` with `config.json`, `uniseg_latest.pth`, `uniseg_best.pth`,
+`train_log.csv` and `train_loss.png`. Then:
+
+```bash
+make export      # newest run's uniseg_best.pth → work_dir/UniSeg/uniseg_vit_b.pth (inference weights)
+make summarize   # copy its loss log, summary and loss plot into results/
+```
+
+`make summarize` reads the loss history stored inside the training checkpoint, so it also works if only the `.pth` survived.
+
+### Reproducibility
+
+- `seed: 2023` in every config seeds Python `random`, NumPy and PyTorch (`uniseg.utils.seed.set_seed`); each DataLoader
+  worker gets a derived seed, so box-prompt jitter is repeatable too.
+- `deterministic: true` additionally forces deterministic cuDNN kernels (slower) for bit-repeatable GPU runs.
+- The data split uses its own fixed seed (`--seed 2023`), and the SAM backbone download is SHA-256 checked.
+- Each run saves its full resolved `config.json`; `results/logs/evaluate.log` records versions and settings.
+
+---
+
+## Evaluation
+
+```bash
+make evaluate                                            # = scripts/evaluate.py --config configs/eval_spleen.yaml
+python scripts/evaluate.py --config configs/eval_ct_abd.yaml --checkpoint path/to/weights.pth
+```
+
+For every structure in every test case, the model is prompted slice by slice with the tight box around the ground truth,
+and the stacked 3D mask is scored with **Dice** and **normalised surface Dice** (NSD, 2 mm tolerance). Outputs:
+
+| File | Contents |
+|---|---|
+| `results/metrics_summary.md` / `.csv` | mean ± std Dice and NSD, overall and per label |
+| `results/metrics_per_case.csv` | one row per (case, label) |
+| `results/plots/metrics_boxplot.png`, `examples.png` | metric distribution and example predictions |
+| `results/logs/evaluate.log` | settings, library versions, per-case scores |
+| `results/logs/train_log.csv`, `results/plots/train_loss.png` | training curve (from `make summarize`) |
+
+---
+
+## Inference
 
 1. Put the trained UniSeg weights at `work_dir/UniSeg/uniseg_vit_b.pth`.
 2. Run inference from the command line, the Python API, or the GUI.
@@ -109,96 +203,6 @@ Load an image and drag boxes over the structures you want to segment. Use **Save
 
 ---
 
-## Training
-
-### 1. Prepare data
-
-Training reads one folder per dataset, laid out like this:
-
-```
-data/npy/<name>/
-├── imgs/<case>-<slice>.npy   float32, 1024×1024×3, values in [0, 1]
-└── gts/<case>-<slice>.npy    uint8,   1024×1024, integer label ids (0 = background)
-```
-
-**3D CT or MR volumes (NIfTI).** The example below uses an abdominal CT dataset with 13 organ labels:
-
-```bash
-python scripts/split_dataset.py data/FLARE22Train --image-suffix _0000.nii.gz --label-suffix .nii.gz
-python scripts/preprocess_volumes.py \
-    --images data/FLARE22Train/images --labels data/FLARE22Train/labels \
-    --output data/npy/CT_Abd --modality CT --remove-labels 12
-```
-
-This script does the following:
-
-- Applies a soft-tissue window to CT (level 40, width 400). For other modalities it clips intensities at the 0.5–99.5 percentiles instead.
-- Removes objects smaller than 1000 voxels in 3D and smaller than 100 pixels in each slice.
-- Keeps only the slices that contain foreground.
-- Resizes those slices to 1024×1024.
-
-It also saves one cropped `.npz` file per case at the original resolution, for evaluation.
-
-**2D images:**
-
-```bash
-python scripts/preprocess_images.py --images raw/images --labels raw/labels --output data/npy/Derm_Skin
-```
-
-### 2. Get the pretrained backbone
-
-Training starts from the pretrained ViT-B backbone at `work_dir/SAM/sam_vit_b_01ec64.pth`. If the file is missing, `train.py` offers to download it.
-
-### 3. Train
-
-On a single GPU, Apple Silicon (MPS) or CPU:
-
-```bash
-python scripts/train.py --data-root data/npy/CT_Abd --batch-size 2
-```
-
-On several GPUs in one machine:
-
-```bash
-torchrun --nproc_per_node 4 scripts/train.py --data-root data/npy/CT_Abd --batch-size 8 --num-workers 8
-```
-
-On several machines with SLURM (edit the `#SBATCH` lines for your cluster):
-
-```bash
-sbatch scripts/train_slurm.sh --data-root data/npy/CT_Abd
-```
-
-Commonly used options:
-
-| Option                    | Default | Description                               |
-|---------------------------|---------|-------------------------------------------|
-| `--num-epochs`            | 1000    | number of epochs                          |
-| `--lr`                    | 1e-4    | AdamW learning rate                       |
-| `--weight-decay`          | 0.01    | AdamW weight decay                        |
-| `--box-jitter`            | 20      | random box enlargement (px) for training  |
-| `--grad-accum-steps`      | 1       | gradient accumulation                     |
-| `--use-amp`               | off     | mixed precision (CUDA)                    |
-| `--resume PATH`           | –       | continue from a training checkpoint       |
-| `--use-wandb`             | off     | log to Weights & Biases                   |
-
-Run `python scripts/train.py -h` to see every option.
-
-Each run writes `work_dir/<task-name>-<timestamp>/`. That folder contains:
-
-- `config.json`
-- `uniseg_latest.pth`
-- `uniseg_best.pth`
-- `train_loss.png`
-
-### 4. Export for inference
-
-```bash
-python scripts/export_weights.py work_dir/<run>/uniseg_best.pth work_dir/UniSeg/uniseg_vit_b.pth
-```
-
-This works for both single-GPU and multi-GPU checkpoints.
-
 ---
 
 ## Extensions
@@ -217,13 +221,34 @@ The `comparisons/` folder has training and inference scripts for DeepLabV3+ and 
 
 ---
 
-## Tests
+## Tests and code quality
 
 ```bash
-pip install -e ".[dev]"
-pytest -m "not slow"    # fast unit tests
-pytest                  # also runs one tiny training epoch on CPU
+make test       # fast unit tests: seeding, configs, metrics, preprocessing, dataset, model, export
+make test-all   # also trains one tiny epoch on CPU
+make lint       # ruff lint + format check (also runs in GitHub Actions and as a pre-commit hook)
+make format     # auto-fix
 ```
+
+---
+
+## Acknowledgements
+
+The network architecture (ViT image encoder, prompt encoder, mask decoder) and the pretrained ViT-B backbone come from
+**Segment Anything** (Meta AI, Apache 2.0):
+
+```bibtex
+@inproceedings{kirillov2023segany,
+  title     = {Segment Anything},
+  author    = {Kirillov, Alexander and Mintun, Eric and Ravi, Nikhila and Mao, Hanzi and Rolland, Chloe and
+               Gustafson, Laura and Xiao, Tete and Whitehead, Spencer and Berg, Alexander C. and Lo, Wan-Yen and
+               Doll{\'a}r, Piotr and Girshick, Ross},
+  booktitle = {ICCV},
+  year      = {2023}
+}
+```
+
+The MSD Spleen data is from the Medical Segmentation Decathlon (Antonelli et al., *Nature Communications* 2022).
 
 ## License
 
