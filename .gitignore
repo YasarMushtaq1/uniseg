@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.DS_Store
+.ipynb_checkpoints/
+# model weights / outputs
+work_dir/
+*.pth
+*.pt
+*.ckpt

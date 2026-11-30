@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uniseg"
+version = "0.1.0"
+description = "UniSeg: box-prompted segmentation for medical images"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.0",
+    "numpy",
+    "scikit-image",
+    "SimpleITK>=2.2.1",
+    "matplotlib",
+    "tqdm",
+    "Pillow",
+]
+
+[project.optional-dependencies]
+preprocess = ["connected-components-3d", "nibabel"]
+gui = ["PyQt5"]
+extensions = ["monai", "transformers", "opencv-python"]
+logging = ["wandb"]
+dev = ["pytest", "ruff", "black"]
+
+[tool.setuptools.packages.find]
+include = ["uniseg*"]
+
+[tool.black]
+line-length = 110
+
+[tool.ruff]
+line-length = 110
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs a full (tiny) training epoch on CPU"]
