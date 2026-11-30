@@ -7,7 +7,7 @@ name = "uniseg"
 version = "1.0.0"
 description = "UniSeg: box-prompted segmentation for medical images"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = { text = "MIT" }
 requires-python = ">=3.9"
 dependencies = [
     "torch>=2.0",

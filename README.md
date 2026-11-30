@@ -300,4 +300,7 @@ The MSD Spleen data is from the Medical Segmentation Decathlon (Antonelli et al.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
+
+The network code in `src/uniseg/modeling/` is adapted from Segment Anything and remains under its
+[Apache 2.0 license](https://github.com/facebookresearch/segment-anything/blob/main/LICENSE).
