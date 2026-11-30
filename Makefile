@@ -5,7 +5,7 @@ EVAL_CONFIG  ?= configs/eval_spleen.yaml
 CHECKPOINT   ?= work_dir/UniSeg/uniseg_vit_b.pth
 RUN          ?= $(lastword $(sort $(wildcard work_dir/UniSeg-ViT-B-Spleen-*)))
 
-.PHONY: help install install-dev data backbone checkpoint train export evaluate summarize demo test test-all lint format clean
+.PHONY: help install install-dev data demo-data backbone checkpoint train export evaluate evaluate-demo summarize demo release-assets test test-all lint format clean
 
 help:  ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ data/npy/Spleen_test: data/Spleen/testing
 	$(PYTHON) scripts/preprocess_volumes.py --images data/Spleen/testing/images --labels data/Spleen/testing/labels \
 		--output data/npy/Spleen_test --modality CT --image-suffix .nii.gz --label-suffix .nii.gz
 
+demo-data:  ## Download the 10-case sample set (2D + CT/MR) from the GitHub release
+	$(PYTHON) scripts/download_data.py demo
+
 backbone:  ## Download the pretrained SAM ViT-B backbone
 	$(PYTHON) scripts/download_data.py backbone
 
@@ -47,11 +50,20 @@ export:  ## Export the newest run's best checkpoint to $(CHECKPOINT)
 evaluate: data  ## Evaluate $(CHECKPOINT) with $(EVAL_CONFIG); writes results/
 	$(PYTHON) scripts/evaluate.py --config $(EVAL_CONFIG) --checkpoint $(CHECKPOINT)
 
+evaluate-demo:  ## Evaluate $(CHECKPOINT) on the sample set; writes results/ (as committed)
+	$(PYTHON) scripts/evaluate.py --config configs/eval_demo.yaml --checkpoint $(CHECKPOINT)
+
 summarize:  ## Rebuild results/logs + loss plot from the newest run's training checkpoint
 	$(PYTHON) scripts/summarize_training.py $(RUN)/uniseg_latest.pth --output results
 
 demo:  ## Segment the demo image
 	$(PYTHON) scripts/infer.py -i assets/img_demo.png --box 95 255 190 350 -c $(CHECKPOINT)
+
+release-assets:  ## Build dist/ with the checkpoint, demo_data.zip and SHA256SUMS for the GitHub release
+	mkdir -p dist
+	cp -L $(CHECKPOINT) dist/uniseg_vit_b.pth
+	rm -f dist/demo_data.zip && cd data && zip -rqX ../dist/demo_data.zip demo/imgs demo/gts -x '*.DS_Store'
+	cd dist && shasum -a 256 uniseg_vit_b.pth demo_data.zip > SHA256SUMS
 
 test:  ## Fast unit tests
 	$(PYTHON) -m pytest -m "not slow"

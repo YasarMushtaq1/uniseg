@@ -181,3 +181,18 @@ def test_clean_label_volume_removes_ids_and_small_objects():
     labels[:, 35:45, 5:15] = 5  # removed by id
     out = clean_label_volume(labels, remove_ids=[5], min_voxels_3d=100, min_pixels_2d=10)
     assert set(np.unique(out)) == {0, 1}
+
+
+def test_summarize_groups_by_case():
+    results = [LabelResult("a", 1, 1.0, 0.8), LabelResult("a", 2, 0.5, 0.6), LabelResult("b", 1, 0.9, 0.9)]
+    summary = summarize(results, group_by="case")
+    assert set(summary) == {"all", "a", "b"}
+    assert summary["a"]["dice_mean"] == pytest.approx(0.75)
+
+
+def test_nsd_2d_boundary_tolerance():
+    a = np.zeros((30, 30), bool)
+    a[5:20, 5:20] = True
+    assert nsd_score(a, a, (1.0, 1.0)) == 1.0
+    assert nsd_score(a, np.roll(a, 1, axis=1), (1.0, 1.0), tolerance_mm=2.0) == 1.0
+    assert nsd_score(a, np.roll(a, 4, axis=1), (1.0, 1.0), tolerance_mm=2.0) < 1.0

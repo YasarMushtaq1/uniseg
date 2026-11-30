@@ -14,7 +14,17 @@ During fine-tuning, the image encoder and mask decoder are trained and the promp
 
 ---
 
-## TL;DR: reproduce in four commands
+## TL;DR
+
+**Evaluate the released model on the sample set (~400 MB download, no GPU needed):**
+
+```bash
+make install                              # dependencies + editable package
+make checkpoint demo-data                 # v1.0 release assets: trained weights + 10-case sample set
+make evaluate-demo                        # → results/ (metrics tables, plots, log)
+```
+
+**Full pipeline: train and evaluate on MSD Spleen CT:**
 
 ```bash
 make install-dev     # dependencies, editable package, pre-commit hooks
@@ -24,6 +34,31 @@ make export evaluate # export the best checkpoint, then write metrics, plots and
 ```
 
 `make help` lists every target. Each step is also a plain Python script, described below.
+
+---
+
+## Results
+
+The committed `results/` come from `make evaluate-demo`: the v1.0 checkpoint on the 10-case sample set
+(8 2D modalities plus one CT and one MR volume, 38 structures), prompted with tight ground-truth boxes.
+NSD uses a 2 mm tolerance for CT/MR and 2 pixels for 2D images.
+
+| Case | n | Dice | NSD |
+|---|---|---|---|
+| **all** | 38 | 0.9261 ± 0.0729 | 0.5844 ± 0.2623 |
+| 2DBox_CXR_demo | 1 | 0.9245 ± 0.0000 | 0.6764 ± 0.0000 |
+| 2DBox_Dermoscopy_demo | 1 | 0.9708 ± 0.0000 | 0.1776 ± 0.0000 |
+| 2DBox_Endoscopy_demo | 1 | 0.9875 ± 0.0000 | 0.4732 ± 0.0000 |
+| 2DBox_Fundus_demo | 1 | 0.9806 ± 0.0000 | 0.2424 ± 0.0000 |
+| 2DBox_Mammography_demo | 4 | 0.7912 ± 0.0985 | 0.1286 ± 0.0535 |
+| 2DBox_Microscope_demo | 22 | 0.9590 ± 0.0167 | 0.6205 ± 0.1800 |
+| 2DBox_OCT_demo | 4 | 0.8918 ± 0.0542 | 0.8437 ± 0.0678 |
+| 2DBox_US_demo | 1 | 0.8871 ± 0.0000 | 0.3089 ± 0.0000 |
+| 3DBox_CT_demo | 2 | 0.8524 ± 0.1062 | 0.9634 ± 0.0186 |
+| 3DBox_MR_demo | 1 | 0.9066 ± 0.0000 | 0.8614 ± 0.0000 |
+
+![metrics](results/plots/metrics_boxplot.png)
+![examples](results/plots/examples.png)
 
 ---
 
@@ -81,6 +116,7 @@ Datasets are downloaded, never committed.
 |---|---|---|
 | **MSD Task09 Spleen** (41 labelled CT volumes, CC-BY-SA 4.0) | default train/test pipeline | `make data` (automatic, ~1.5 GB, no login) |
 | **FLARE22** (abdominal CT, 13 organs) | larger multi-organ experiment (`configs/*_ct_abd.yaml`) | free registration at https://flare22.grand-challenge.org/, then see below |
+| **Sample set** (10 cases: CXR, dermoscopy, endoscopy, fundus, mammography, microscopy, OCT, US, CT, MR; 16 MB) | quick evaluation (`configs/eval_demo.yaml`) | `make demo-data` (v1.0 release asset) |
 | SAM ViT-B backbone | training starting point | `make backbone` (automatic, SHA-256 verified) |
 
 `make data` runs these steps, which you can also run yourself:
@@ -167,9 +203,23 @@ and the stacked 3D mask is scored with **Dice** and **normalised surface Dice** 
 
 ---
 
+## Model checkpoint and sample data
+
+The trained weights and the sample set are assets of the [v1.0 release](https://github.com/yasarmushtaq1/uniseg/releases/tag/v1.0),
+not files in git:
+
+| Asset | Size | SHA-256 | Get it |
+|---|---|---|---|
+| `uniseg_vit_b.pth` (ViT-B, inference weights) | 375 MB | `34b34b78…5be74` | `make checkpoint` → `work_dir/UniSeg/uniseg_vit_b.pth` |
+| `demo_data.zip` | 16 MB | `bb1625f4…a489e` | `make demo-data` → `data/demo/{imgs,gts}` |
+
+`make checkpoint` verifies the full hash. Maintainers rebuild the assets with `make release-assets` (writes `dist/`).
+
+---
+
 ## Inference
 
-1. Put the trained UniSeg weights at `work_dir/UniSeg/uniseg_vit_b.pth`.
+1. Put the trained UniSeg weights at `work_dir/UniSeg/uniseg_vit_b.pth` (`make checkpoint`).
 2. Run inference from the command line, the Python API, or the GUI.
 
 **Command line**
@@ -200,8 +250,6 @@ python scripts/gui.py
 ```
 
 Load an image and drag boxes over the structures you want to segment. Use **Save Mask** to export the label image. `Ctrl+Z` undoes the last box and `Ctrl+Q` quits.
-
----
 
 ---
 

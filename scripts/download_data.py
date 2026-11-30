@@ -2,7 +2,8 @@
 
     python scripts/download_data.py backbone     # SAM ViT-B weights (~375 MB), the training starting point
     python scripts/download_data.py spleen       # MSD Task09 Spleen CT (~1.5 GB, CC-BY-SA 4.0, no login)
-    python scripts/download_data.py checkpoint   # trained UniSeg weights from the GitHub release
+    python scripts/download_data.py checkpoint   # trained UniSeg weights from the GitHub release (~375 MB)
+    python scripts/download_data.py demo         # 10-case multi-modality sample set from the release (~16 MB)
     python scripts/download_data.py all
 
 FLARE22 (the abdominal CT dataset used in the README examples) needs a free registration at
@@ -14,6 +15,7 @@ import hashlib
 import shutil
 import tarfile
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Optional
 
@@ -22,8 +24,11 @@ from tqdm import tqdm
 SAM_VIT_B_URL = "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth"
 SAM_VIT_B_SHA256 = "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912"
 SPLEEN_URL = "https://msd-for-monai.s3-us-west-2.amazonaws.com/Task09_Spleen.tar"
-# Set after the v1.0 release is published; see README "Model checkpoint".
-CHECKPOINT_URL = "https://github.com/yasarmushtaq1/uniseg/releases/download/v1.0/uniseg_vit_b.pth"
+# Assets of the v1.0 GitHub release; see README "Model checkpoint and sample data".
+RELEASE_URL = "https://github.com/yasarmushtaq1/uniseg/releases/download/v1.0"
+CHECKPOINT_URL = f"{RELEASE_URL}/uniseg_vit_b.pth"
+CHECKPOINT_SHA256 = "34b34b78c1d18cb8c6bf84cf9c00e135d6d6c965699f3c0e31ef1bc9dcb5be74"
+DEMO_URL = f"{RELEASE_URL}/demo_data.zip"
 
 
 def sha256(path: Path, chunk: int = 1 << 20) -> str:
@@ -60,7 +65,19 @@ def get_backbone(work_dir: Path) -> None:
 
 
 def get_checkpoint(work_dir: Path) -> None:
-    download(CHECKPOINT_URL, work_dir / "UniSeg" / "uniseg_vit_b.pth")
+    download(CHECKPOINT_URL, work_dir / "UniSeg" / "uniseg_vit_b.pth", CHECKPOINT_SHA256)
+
+
+def get_demo(data_dir: Path) -> None:
+    """Download the sample set as ``data/demo/{imgs,gts}/<case>.npz`` (used by ``configs/eval_demo.yaml``)."""
+    root = data_dir / "demo"
+    if (root / "imgs").exists() and (root / "gts").exists():
+        print(f"{root} already prepared")
+        return
+    archive = download(DEMO_URL, data_dir / "raw" / "demo_data.zip")
+    with zipfile.ZipFile(archive) as zf:  # extractall drops absolute paths and ".." components
+        zf.extractall(data_dir)
+    print(f"Demo set ready in {root} ({len(list((root / 'imgs').glob('*.npz')))} cases)")
 
 
 def get_spleen(data_dir: Path) -> None:
@@ -84,7 +101,7 @@ def get_spleen(data_dir: Path) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", choices=["backbone", "spleen", "checkpoint", "all"])
+    p.add_argument("what", choices=["backbone", "spleen", "checkpoint", "demo", "all"])
     p.add_argument("--data-dir", type=Path, default=Path("data"))
     p.add_argument("--work-dir", type=Path, default=Path("work_dir"))
     args = p.parse_args()
@@ -95,6 +112,8 @@ def main() -> None:
         get_spleen(args.data_dir)
     if args.what in ("checkpoint", "all"):
         get_checkpoint(args.work_dir)
+    if args.what in ("demo", "all"):
+        get_demo(args.data_dir)
 
 
 if __name__ == "__main__":

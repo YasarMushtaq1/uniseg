@@ -3,9 +3,12 @@
 Saved outputs of training and evaluation. They are written by:
 
 ```bash
-make summarize   # logs/train_log.csv, logs/train_summary.json, plots/train_loss.png
-make evaluate    # metrics_*.csv, metrics_summary.md, plots/*.png, logs/evaluate.log
+make evaluate-demo  # metrics_*.csv, metrics_summary.md, plots/*.png, logs/evaluate.log (sample set)
+make evaluate       # same files for the MSD Spleen test split
+make summarize      # logs/train_log.csv, logs/train_summary.json, plots/train_loss.png
 ```
+
+The committed files come from `make evaluate-demo` with the v1.0 checkpoint (SHA-256 in `logs/evaluate.log`).
 
 | File | Contents |
 |---|---|

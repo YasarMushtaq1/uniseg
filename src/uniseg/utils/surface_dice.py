@@ -665,10 +665,10 @@ def compute_surface_distances(mask_gt, mask_pred, spacing_mm):
     # the resultsing arrays are spacially shifted by minus half a voxel in each axis.
     # i.e. the points are located at the corners of the original voxels
     kernel = np.array([[[128, 64], [32, 16]], [[8, 4], [2, 1]]])
-    neighbour_code_map_gt = scipy.ndimage.filters.correlate(
+    neighbour_code_map_gt = scipy.ndimage.correlate(
         cropmask_gt.astype(np.uint8), kernel, mode="constant", cval=0
     )
-    neighbour_code_map_pred = scipy.ndimage.filters.correlate(
+    neighbour_code_map_pred = scipy.ndimage.correlate(
         cropmask_pred.astype(np.uint8), kernel, mode="constant", cval=0
     )
 
