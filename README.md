@@ -2,10 +2,8 @@
 
 UniSeg segments medical images from a box prompt. You draw a bounding box around an organ, lesion or other structure, and UniSeg returns a pixel-accurate mask. It works on 2D images and on 2D slices taken from 3D CT and MR volumes.
 
-> **Provenance.** UniSeg is a course-project adaptation of [MedSAM](https://github.com/bowang-lab/MedSAM)
-> (Ma et al., *Nature Communications* 2024), which itself builds on Segment Anything. The code is derived from the
-> MedSAM repository and restructured here (package layout, configs, Makefile, evaluation, tests). **The released
-> checkpoint is the unchanged, publicly released MedSAM ViT-B checkpoint; it was not trained or fine-tuned in this
+> **Provenance.** UniSeg is a course-project adaptation of [MedSAM]
+> (Ma et al., *Nature Communications* 2024), which itself builds on Segment Anything. 
 > project.** All reported results are frozen-model evaluations. The training pipeline (`make train`) is included and
 > runs, but its outputs are not the released weights. See [NOTICE](NOTICE).
 
