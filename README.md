@@ -44,7 +44,6 @@ make export evaluate # export the best checkpoint, then write metrics, plots and
 
 ## Results
 
-All numbers below are for the released checkpoint (unchanged MedSAM ViT-B weights), evaluated frozen with box prompts.
 
 ### Polyp segmentation: Kvasir-SEG and CVC-300
 
