@@ -1,0 +1,10 @@
+# Evaluate on the 60 CVC-300 polyp images (`make polyp-data` prepares data/npy/CVC300).
+# One binary label per image; prompts are tight boxes around the ground-truth mask.
+checkpoint: work_dir/UniSeg/uniseg_vit_b.pth
+data: data/npy/CVC300
+output: results/cvc300
+model_type: vit_b
+tolerance_mm: 2.0   # 2D images: NSD tolerance in pixels
+box_jitter: 0
+seed: 2023
+group_by: label

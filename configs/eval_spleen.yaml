@@ -1,0 +1,8 @@
+# Evaluate on the held-out MSD Spleen test cases.
+checkpoint: work_dir/UniSeg/uniseg_vit_b.pth
+data: data/npy/Spleen_test
+output: results
+model_type: vit_b
+tolerance_mm: 2.0   # NSD tolerance
+box_jitter: 0       # tight ground-truth boxes
+seed: 2023

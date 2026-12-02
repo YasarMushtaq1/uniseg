@@ -1,0 +1,11 @@
+# Evaluate on the 10-case multi-modality demo set (8 2D images, 1 CT and 1 MR volume).
+# imgs/ and gts/ are separate folders of .npz files with matching names.
+checkpoint: work_dir/UniSeg/uniseg_vit_b.pth
+data: data/demo/imgs
+gts: data/demo/gts
+output: results
+model_type: vit_b
+tolerance_mm: 2.0   # mm for CT/MR volumes, pixels for 2D images
+box_jitter: 0       # tight ground-truth boxes
+seed: 2023
+group_by: case      # one case per modality, so summarise per case

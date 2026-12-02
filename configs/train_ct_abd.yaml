@@ -1,0 +1,17 @@
+# Fine-tune UniSeg on FLARE22 abdominal CT (13 organs). FLARE22 needs a free registration;
+# see README "Data". Hyperparameters match the full-scale multi-GPU run.
+data_root: data/npy/CT_Abd
+task_name: UniSeg-ViT-B-CT_Abd
+model_type: vit_b
+backbone_checkpoint: work_dir/SAM/sam_vit_b_01ec64.pth
+work_dir: work_dir
+num_epochs: 1000
+batch_size: 8
+num_workers: 8
+lr: 1.0e-4
+weight_decay: 0.01
+box_jitter: 20
+grad_accum_steps: 1
+use_amp: true
+seed: 2023
+deterministic: false

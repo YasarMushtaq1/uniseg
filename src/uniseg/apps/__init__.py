@@ -1,0 +1,1 @@
+"""Interactive desktop front-end."""

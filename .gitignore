@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Data: downloaded or preprocessed, never committed (see README "Data")
+/data/
+*.nii
+*.nii.gz
+*.npz
+*.npy
+
+# Model weights and training runs (released as GitHub release assets instead)
+/work_dir/
+*.pth
+*.pt
+*.ckpt
+
+# Scratch outputs
+/outputs/
+/logs/
+/wandb/
+
+# results/ is committed, except large raw predictions
+results/predictions/
+
+# Local model files (shared separately, never committed)
+/uni_seg_models/

@@ -1,0 +1,24 @@
+UniSeg
+Copyright 2026 yasarmushtaq1
+
+This project is a course-project adaptation of MedSAM and is distributed under
+the Apache License, Version 2.0 (see LICENSE).
+
+It contains code derived from:
+
+- MedSAM (https://github.com/bowang-lab/MedSAM), Apache License 2.0.
+  Ma, J., He, Y., Li, F., Han, L., You, C. and Wang, B. "Segment anything in
+  medical images." Nature Communications 15, 654 (2024).
+- Segment Anything (https://github.com/facebookresearch/segment-anything),
+  Apache License 2.0, Copyright (c) Meta Platforms, Inc. and affiliates.
+
+The released checkpoint `uniseg_vit_b.pth` (v1.0 release asset) is the
+unchanged MedSAM ViT-B checkpoint published by the MedSAM authors
+(SHA-256 34b34b78c1d18cb8c6bf84cf9c00e135d6d6c965699f3c0e31ef1bc9dcb5be74).
+It was not trained or fine-tuned in this project. The MedSAM authors state
+that the model weights may be used for research purposes only.
+
+Datasets are not redistributed, except the 10-case sample set (MedSAM's public
+test_demo cases, v1.0 release
+asset demo_data.zip). Kvasir-SEG, CVC-300 and MSD Spleen are downloaded from
+their original providers and remain under their own terms.

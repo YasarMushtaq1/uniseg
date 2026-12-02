@@ -1,0 +1,13 @@
+# Runtime dependencies (pinned to tested minimums). Install PyTorch for your CUDA/MPS/CPU
+# setup first if pip's default build is not the one you want: https://pytorch.org
+torch>=2.0
+numpy>=1.24,<3
+scipy>=1.10
+scikit-image>=0.21
+SimpleITK>=2.2.1
+nibabel>=5.0
+connected-components-3d>=3.12
+matplotlib>=3.7
+tqdm>=4.65
+Pillow>=9.5
+PyYAML>=6.0
