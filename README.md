@@ -335,22 +335,6 @@ make format     # auto-fix
 
 ## Acknowledgements
 
-UniSeg is adapted from **MedSAM**.
-```bibtex
-@article{ma2024segment,
-  title   = {Segment Anything in Medical Images},
-  author  = {Ma, Jun and He, Yuting and Li, Feifei and Han, Lin and You, Chenyu and Wang, Bo},
-  journal = {Nature Communications},
-  volume  = {15},
-  pages   = {654},
-  year    = {2024}
-}
-```
-
-MedSAM in turn builds on **Segment Anything**. Its network architecture (ViT image encoder, prompt encoder,
-mask decoder) and the pretrained ViT-B backbone come from SAM (Meta AI, Apache 2.0):
-
-
 ```bibtex
 @inproceedings{kirillov2023segany,
   title     = {Segment Anything},
