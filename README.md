@@ -2,11 +2,6 @@
 
 UniSeg segments medical images from a box prompt. You draw a bounding box around an organ, lesion or other structure, and UniSeg returns a pixel-accurate mask. It works on 2D images and on 2D slices taken from 3D CT and MR volumes.
 
-> **Provenance.** UniSeg is a course-project adaptation of [MedSAM]
-> (Ma et al., *Nature Communications* 2024), which itself builds on Segment Anything. 
-
-> runs, but its outputs are not the released weights. See [NOTICE](NOTICE).
-
 The model has three parts:
 
 - A **ViT image encoder** turns a 1024×1024 image into a 64×64 grid of features.
