@@ -4,7 +4,7 @@ UniSeg segments medical images from a box prompt. You draw a bounding box around
 
 > **Provenance.** UniSeg is a course-project adaptation of [MedSAM]
 > (Ma et al., *Nature Communications* 2024), which itself builds on Segment Anything. 
-> project.** All reported results are frozen-model evaluations. The training pipeline (`make train`) is included and
+
 > runs, but its outputs are not the released weights. See [NOTICE](NOTICE).
 
 The model has three parts:
