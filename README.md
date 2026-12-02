@@ -8,7 +8,7 @@ The model has three parts:
 - A **prompt encoder** embeds the bounding box.
 - A **mask decoder** combines the two and predicts the mask.
 
-When fine-tuning with `make train`, the image encoder and mask decoder are trained and the prompt encoder stays frozen. The loss is soft Dice plus binary cross-entropy.
+When training with `make train`, the image encoder and mask decoder are trained and the prompt encoder stays frozen. The loss is soft Dice plus binary cross-entropy.
 
 ![architecture](assets/architecture.png)
 
