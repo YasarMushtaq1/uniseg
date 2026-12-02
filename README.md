@@ -19,28 +19,7 @@ When fine-tuning with `make train`, the image encoder and mask decoder are train
 
 ---
 
-## TL;DR
 
-**Evaluate the released model on the sample set (~400 MB download, no GPU needed):**
-
-```bash
-make install                              # dependencies + editable package
-make checkpoint demo-data                 # v1.0 release assets: ViT-B weights + 10-case sample set
-make evaluate-demo                        # → results/ (metrics tables, plots, log)
-```
-
-**Full pipeline: fine-tune and evaluate on MSD Spleen CT (not how the released weights were made):**
-
-```bash
-make install-dev     # dependencies, editable package, pre-commit hooks
-make data            # download MSD Spleen CT, split it (seed 2023) and preprocess it
-make train           # fine-tune with configs/train_spleen.yaml
-make export evaluate # export the best checkpoint, then write metrics, plots and logs to results/
-```
-
-`make help` lists every target. Each step is also a plain Python script, described below.
-
----
 
 ## Results
 
