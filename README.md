@@ -343,9 +343,7 @@ make format     # auto-fix
 
 ## Acknowledgements
 
-UniSeg is adapted from **MedSAM**. The code is derived from the MedSAM repository, and the released checkpoint is
-the MedSAM ViT-B checkpoint, used unchanged:
-
+UniSeg is adapted from **MedSAM**.
 ```bibtex
 @article{ma2024segment,
   title   = {Segment Anything in Medical Images},
