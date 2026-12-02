@@ -51,9 +51,6 @@ The polyp numbers and figures come from a separate frozen-evaluation run. With t
 
 ### Multi-modality sample set
 
-The committed `results/` come from `make evaluate-demo`: the v1.0 checkpoint on the 10-case sample set
-(8 2D modalities plus one CT and one MR volume, 38 structures), prompted with tight ground-truth boxes.
-NSD uses a 2 mm tolerance for CT/MR and 2 pixels for 2D images.
 
 | Case | n | Dice | NSD |
 |---|---|---|---|
